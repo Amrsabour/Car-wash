@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Car Tracker Pro</title>
+    <style>
+        :root { --primary: #2563eb; --bg: #f1f5f9; --card: #ffffff; }
+        body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); margin: 0; padding: 15px; color: #1e293b; }
+        .container { max-width: 450px; margin: 0 auto; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .card { background: var(--card); padding: 15px; border-radius: 16px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); margin-bottom: 15px; }
+        select, input[type="month"] { width: 100%; padding: 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 1rem; margin-top: 5px; }
+        .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .stat-box { background: #eff6ff; padding: 15px; border-radius: 12px; text-align: center; border: 1px solid #dbeafe; }
+        .stat-val { display: block; font-size: 1.8rem; font-weight: 800; color: var(--primary); }
+        .stat-label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; }
+        .day-row { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #f1f5f9; }
+        .checkbox-group { display: flex; gap: 20px; }
+        .cb-item { display: flex; flex-direction: column; align-items: center; font-size: 0.7rem; font-weight: bold; color: #475569; }
+        input[type="checkbox"] { width: 24px; height: 24px; accent-color: var(--primary); cursor: pointer; }
+        .btn-add { background: none; border: none; color: var(--primary); font-weight: 600; cursor: pointer; padding: 10px 0; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h2 style="margin:0">Car Tracker</h2>
+        <input type="month" id="monthPicker" onchange="loadData()" style="width: auto; padding: 5px;">
+    </header>
+
+    <div class="card">
+        <label class="stat-label">Vehicle</label>
+        <select id="carSelect" onchange="loadData()"></select>
+        <button class="btn-add" onclick="addCar()">+ Add New Car</button>
+    </div>
+
+    <div class="card stats-grid">
+        <div class="stat-box">
+            <span id="washCount" class="stat-val">0</span>
+            <span class="stat-label">Washes</span>
+        </div>
+        <div class="stat-box">
+            <span id="cleanCount" class="stat-val">0</span>
+            <span class="stat-label">Cleans</span>
+        </div>
+    </div>
+
+    <div class="card" id="logSheet"></div>
+</div>
+
+<script>
+    const logSheet = document.getElementById('logSheet');
+    const carSelect = document.getElementById('carSelect');
+    const monthPicker = document.getElementById('monthPicker');
+    
+    // Set default month to current
+    const now = new Date();
+    monthPicker.value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+
+    function init() {
+        const savedCars = JSON.parse(localStorage.getItem('carList')) || ["Main Car"];
+        carSelect.innerHTML = savedCars.map(car => `<option value="${car}">${car}</option>`).join('');
+        loadData();
+    }
+
+    function addCar() {
+        const name = prompt("Enter Car Name (e.g., Toyota, Tesla):");
+        if (name) {
+            const savedCars = JSON.parse(localStorage.getItem('carList')) || ["Main Car"];
+            if(!savedCars.includes(name)) {
+                savedCars.push(name);
+                localStorage.setItem('carList', JSON.stringify(savedCars));
+                init();
+                carSelect.value = name;
+                loadData();
+            }
+        }
+    }
+
+    function loadData() {
+        const car = carSelect.value;
+        const selectedMonth = monthPicker.value; // e.g., "2026-02"
+        const data = JSON.parse(localStorage.getItem(`data_${car}_${selectedMonth}`)) || {};
+        
+        // Calculate days in selected month
+        const [year, month] = selectedMonth.split('-');
+        const daysInMonth = new Date(year, month, 0).getDate();
+        
+        let html = '';
+        let washes = 0, cleans = 0;
+
+        for (let i = 1; i <= daysInMonth; i++) {
+            const washChecked = data[i]?.wash ? 'checked' : '';
+            const cleanChecked = data[i]?.clean ? 'checked' : '';
+            if (washChecked) washes++;
+            if (cleanChecked) cleans++;
+
+            html += `
+                <div class="day-row">
+                    <span style="font-weight:600">Day ${i}</span>
+                    <div class="checkbox-group">
+                        <div class="cb-item"><input type="checkbox" onchange="save(${i}, 'wash', this.checked)" ${washChecked}>WASH</div>
+                        <div class="cb-item"><input type="checkbox" onchange="save(${i}, 'clean', this.checked)" ${cleanChecked}>CLEAN</div>
+                    </div>
+                </div>`;
+        }
+        logSheet.innerHTML = html;
+        document.getElementById('washCount').innerText = washes;
+        document.getElementById('cleanCount').innerText = cleans;
+    }
+
+    function save(day, type, val) {
+        const car = carSelect.value;
+        const selectedMonth = monthPicker.value;
+        const key = `data_${car}_${selectedMonth}`;
+        const data = JSON.parse(localStorage.getItem(key)) || {};
+        
+        if (!data[day]) data[day] = {};
+        data[day][type] = val;
+        
+        localStorage.setItem(key, JSON.stringify(data));
+        updateStats();
+    }
+
+    function updateStats() {
+        const car = carSelect.value;
+        const selectedMonth = monthPicker.value;
+        const data = JSON.parse(localStorage.getItem(`data_${car}_${selectedMonth}`)) || {};
+        let washes = 0, cleans = 0;
+        Object.values(data).forEach(day => {
+            if (day.wash) washes++;
+            if (day.clean) cleans++;
+        });
+        document.getElementById('washCount').innerText = washes;
+        document.getElementById('cleanCount').innerText = cleans;
+    }
+
+    init();
+</script>
+</body>
+</html>
